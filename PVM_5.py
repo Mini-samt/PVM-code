@@ -10,6 +10,7 @@ from tkinter import ttk
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 
 
 # ============================================================
@@ -210,6 +211,7 @@ def count_big_eval_drops(
     """
     Counts moves that are at least 0.5 pawns worse than the best move.
     Differences of at least 1.0 pawn count as two bad moves.
+    Evaluation scores are capped at +/-10 pawns before comparison.
     """
 
     info = engine.analyse(
@@ -221,18 +223,24 @@ def count_big_eval_drops(
     if not info:
         return 0
 
-    best_score = eval_to_cp(
-        info[0]["score"],
-        board.turn
+    best_score = max(
+        -1000,
+        min(
+            1000,
+            eval_to_cp(info[0]["score"], board.turn)
+        )
     )
 
     count = 0
 
     for entry in info[1:]:
 
-        score = eval_to_cp(
-            entry["score"],
-            board.turn
+        score = max(
+            -1000,
+            min(
+                1000,
+                eval_to_cp(entry["score"], board.turn)
+            )
         )
 
         difference = best_score - score
@@ -435,8 +443,15 @@ def save_pvm_plot(pvm_only_output, plot_file):
         mode_axis.get_legend_handles_labels()
     )
     score_axis.legend(
-        score_handles + mode_handles,
-        score_labels + mode_labels,
+        score_handles + [
+            Patch(
+                facecolor="#c5c5c5",
+                label="Lighter bars (T): Trivial moves"
+            )
+        ] + mode_handles,
+        score_labels + [
+            "Lighter bars (T): Trivial moves"
+        ] + mode_labels,
         loc="upper right"
     )
 
