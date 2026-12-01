@@ -1,0 +1,5 @@
+fastapi>=0.115,<1
+matplotlib>=3.9,<4
+python-chess>=1.999,<2
+python-multipart>=0.0.9,<1
+uvicorn[standard]>=0.30,<1

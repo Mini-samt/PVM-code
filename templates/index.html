@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PVM Generator</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: system-ui, sans-serif;
+            background: #f3f5f8;
+            color: #17212b;
+        }
+
+        body {
+            margin: 0 auto;
+            max-width: 1100px;
+            padding: 24px;
+        }
+
+        main {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px #17212b18;
+            padding: 24px;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        form {
+            align-items: end;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        label {
+            display: grid;
+            gap: 6px;
+        }
+
+        input[type="range"] {
+            width: 240px;
+        }
+
+        button,
+        .download {
+            background: #1769aa;
+            border: 0;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font: inherit;
+            padding: 10px 14px;
+            text-decoration: none;
+        }
+
+        button:disabled {
+            cursor: wait;
+            opacity: 0.6;
+        }
+
+        #progress-area,
+        #results {
+            margin-top: 24px;
+        }
+
+        progress {
+            height: 18px;
+            width: 100%;
+        }
+
+        #error {
+            color: #a32020;
+            white-space: pre-wrap;
+        }
+
+        #downloads {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 18px 0;
+        }
+
+        #graph {
+            display: block;
+            height: auto;
+            max-width: 100%;
+        }
+
+        details {
+            margin-top: 20px;
+        }
+
+        pre {
+            background: #f7f8fa;
+            border: 1px solid #dfe4ea;
+            border-radius: 6px;
+            max-height: 600px;
+            overflow: auto;
+            padding: 16px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>PVM Generator</h1>
+    <p>Upload a PGN to analyse it with Stockfish and generate the PVM report, graph, and annotated PGN.</p>
+
+    <form id="analysis-form">
+        <label>
+            PGN file
+            <input id="pgn-file" type="file" accept=".pgn" required>
+        </label>
+        <label>
+            Engine lines: <output id="multipv-value">6</output>
+            <input id="multipv" type="range" min="2" max="20" value="6">
+        </label>
+        <button id="submit-button" type="submit">Analyse game</button>
+    </form>
+
+    <section id="progress-area" hidden>
+        <p id="status">Waiting to start…</p>
+        <progress id="progress" max="100" value="0"></progress>
+    </section>
+
+    <p id="error" role="alert"></p>
+
+    <section id="results" hidden>
+        <h2>Outputs</h2>
+        <nav id="downloads" aria-label="Download analysis outputs">
+            <a class="download" id="pvm-download" download>Download PVM text</a>
+            <a class="download" id="graph-download" download>Download graph</a>
+            <a class="download" id="pgn-download" download>Download annotated PGN</a>
+        </nav>
+        <h2>PVM Graph</h2>
+        <img id="graph" alt="PVM scores and mode evaluation by full move">
+        <details>
+            <summary>Full analysis report</summary>
+            <pre id="report"></pre>
+        </details>
+    </section>
+</main>
+<script>
+    const form = document.getElementById("analysis-form");
+    const fileInput = document.getElementById("pgn-file");
+    const multipvInput = document.getElementById("multipv");
+    const submitButton = document.getElementById("submit-button");
+    const progressArea = document.getElementById("progress-area");
+    const progress = document.getElementById("progress");
+    const status = document.getElementById("status");
+    const error = document.getElementById("error");
+    const results = document.getElementById("results");
+
+    multipvInput.addEventListener("input", () => {
+        document.getElementById("multipv-value").value = multipvInput.value;
+    });
+
+    async function readJson(response) {
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || response.statusText);
+        }
+        return data;
+    }
+
+    async function pollJob(jobId) {
+        const job = await readJson(
+            await fetch(`/api/jobs/${encodeURIComponent(jobId)}`)
+        );
+        progress.value = job.percent;
+
+        if (job.status === "queued") {
+            status.textContent = "Queued for analysis…";
+            setTimeout(() => pollJob(jobId).catch(showError), 1000);
+            return;
+        }
+
+        if (job.status === "running") {
+            status.textContent = `Analysing move ${job.current}/${job.total} (${Math.round(job.percent)}%)`;
+            setTimeout(() => pollJob(jobId).catch(showError), 1000);
+            return;
+        }
+
+        if (job.status === "error") {
+            throw new Error(job.error || "Analysis failed.");
+        }
+
+        const result = await readJson(
+            await fetch(`/api/jobs/${encodeURIComponent(jobId)}/result`)
+        );
+        document.getElementById("report").textContent = result.report;
+        document.getElementById("graph").src = result.files.graph;
+        document.getElementById("pvm-download").href = result.files.pvm;
+        document.getElementById("graph-download").href = result.files.graph;
+        document.getElementById("pgn-download").href = result.files.pgn;
+        status.textContent = "Analysis complete.";
+        results.hidden = false;
+        submitButton.disabled = false;
+    }
+
+    function showError(reason) {
+        error.textContent = reason.message || String(reason);
+        status.textContent = "Analysis failed.";
+        submitButton.disabled = false;
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        results.hidden = true;
+        progressArea.hidden = false;
+        progress.value = 0;
+        status.textContent = "Uploading PGN…";
+        submitButton.disabled = true;
+
+        const body = new FormData();
+        body.append("file", fileInput.files[0]);
+        body.append("multipv", multipvInput.value);
+
+        try {
+            const job = await readJson(
+                await fetch("/api/jobs", {
+                    method: "POST",
+                    body
+                })
+            );
+            await pollJob(job.job_id);
+        } catch (reason) {
+            showError(reason);
+        }
+    });
+</script>
+</body>
+</html>

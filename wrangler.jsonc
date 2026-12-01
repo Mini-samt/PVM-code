@@ -1,0 +1,30 @@
+{
+  "name": "pvm-cloudflare",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "containers": [
+    {
+      "class_name": "PvmContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PVM_CONTAINER",
+        "class_name": "PvmContainer"
+      }
+    ]
+  },
+  "exports": {
+    "PvmContainer": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}
