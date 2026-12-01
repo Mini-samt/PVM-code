@@ -7,141 +7,324 @@
     <style>
         :root {
             color-scheme: light;
-            font-family: system-ui, sans-serif;
-            background: #f3f5f8;
-            color: #17212b;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #ececec;
+            color: #202020;
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
-            margin: 0 auto;
-            max-width: 1100px;
-            padding: 24px;
+            margin: 0;
+            min-height: 100vh;
+            background: #ececec;
         }
 
         main {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px #17212b18;
-            padding: 24px;
+            width: 1200px;
+            max-width: calc(100vw - 32px);
+            min-height: 800px;
+            height: calc(100vh - 32px);
+            margin: 16px auto;
+            display: flex;
+            flex-direction: column;
+            background: #f7f7f7;
+            border: 1px solid #c7c7c7;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
         }
 
         h1 {
-            margin-top: 0;
+            margin: 0;
+            padding: 12px 16px 8px;
+            text-align: center;
+            font-size: 16px;
+            line-height: 1.2;
+            font-weight: 700;
+            color: #111;
         }
 
         form {
-            align-items: end;
             display: flex;
-            flex-wrap: wrap;
-            gap: 18px;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
         }
 
-        label {
-            display: grid;
-            gap: 6px;
+        .file-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .file-name {
+            min-width: 180px;
+            max-width: 360px;
+            overflow: hidden;
+            color: #777;
+            font-size: 13px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-name.selected {
+            color: #202020;
+        }
+
+        input[type="file"] {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        .file-button,
+        button,
+        .download {
+            min-width: 220px;
+            min-height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #adadad;
+            border-radius: 2px;
+            background: #efefef;
+            color: #202020;
+            cursor: pointer;
+            font: 13px "Segoe UI", Arial, sans-serif;
+            text-decoration: none;
+            padding: 6px 14px;
+        }
+
+        .file-button:hover,
+        button:not(:disabled):hover,
+        .download:hover {
+            background: #e5e5e5;
+        }
+
+        .slider-block {
+            width: 400px;
+            max-width: calc(100% - 32px);
+            text-align: center;
+        }
+
+        .slider-label {
+            display: block;
+            margin-bottom: 2px;
+            font-size: 13px;
         }
 
         input[type="range"] {
-            width: 240px;
+            width: 400px;
+            max-width: 100%;
         }
 
-        button,
-        .download {
-            background: #1769aa;
-            border: 0;
-            border-radius: 6px;
+        #submit-button {
+            min-width: 220px;
+            border-color: #39843d;
+            background: #4caf50;
             color: white;
-            cursor: pointer;
-            font: inherit;
-            padding: 10px 14px;
-            text-decoration: none;
+            font-weight: 600;
         }
 
-        button:disabled {
-            cursor: wait;
-            opacity: 0.6;
+        #submit-button:not(:disabled):hover {
+            background: #449d48;
         }
 
-        #progress-area,
-        #results {
-            margin-top: 24px;
+        button:disabled,
+        .download.disabled {
+            border-color: #c7c7c7;
+            background: #e4e4e4;
+            color: #777;
+            cursor: not-allowed;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+
+        #progress-area {
+            width: 500px;
+            max-width: calc(100% - 32px);
+            margin: 8px auto 0;
+            text-align: center;
+        }
+
+        #status {
+            margin: 0 0 4px;
+            min-height: 18px;
+            font-size: 13px;
         }
 
         progress {
-            height: 18px;
             width: 100%;
+            height: 18px;
         }
 
         #error {
+            margin: 6px 16px 0;
+            min-height: 18px;
             color: #a32020;
+            text-align: center;
             white-space: pre-wrap;
         }
 
         #downloads {
             display: flex;
+            justify-content: center;
             flex-wrap: wrap;
-            gap: 10px;
-            margin: 18px 0;
+            gap: 6px;
+            margin: 4px 10px 8px;
+        }
+
+        #downloads .download {
+            min-width: 150px;
+        }
+
+        #results {
+            min-height: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            margin: 0 10px 10px;
+        }
+
+        #results[hidden] {
+            display: none;
+        }
+
+        .output-tabs {
+            min-height: 36px;
+            display: flex;
+            align-items: end;
+            border-bottom: 1px solid #aaa;
+        }
+
+        .tab-button {
+            min-width: 110px;
+            min-height: 30px;
+            border: 1px solid #aaa;
+            border-bottom: 0;
+            border-radius: 3px 3px 0 0;
+            margin: 0 2px -1px 0;
+            background: #e8e8e8;
+        }
+
+        .tab-button.active {
+            background: #fff;
+            font-weight: 600;
+        }
+
+        .tab-panel {
+            min-height: 0;
+            flex: 1;
+            border: 1px solid #aaa;
+            border-top: 0;
+            background: white;
+        }
+
+        .tab-panel[hidden] {
+            display: none;
+        }
+
+        pre {
+            height: 100%;
+            margin: 0;
+            overflow: auto;
+            padding: 8px;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+        }
+
+        .graph-panel {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            overflow: auto;
+            padding: 8px;
+        }
+
+        .graph-panel[hidden] {
+            display: none;
         }
 
         #graph {
             display: block;
-            height: auto;
             max-width: 100%;
+            height: auto;
         }
 
-        details {
-            margin-top: 20px;
-        }
+        @media (max-width: 700px) {
+            main {
+                width: 100%;
+                max-width: none;
+                height: 100vh;
+                margin: 0;
+                border: 0;
+            }
 
-        pre {
-            background: #f7f8fa;
-            border: 1px solid #dfe4ea;
-            border-radius: 6px;
-            max-height: 600px;
-            overflow: auto;
-            padding: 16px;
-            white-space: pre-wrap;
+            .file-row,
+            #downloads {
+                width: calc(100% - 16px);
+            }
+
+            .file-button,
+            #submit-button,
+            #downloads .download {
+                min-width: 0;
+                flex: 1;
+            }
+
+            .file-name {
+                max-width: 100%;
+            }
         }
     </style>
 </head>
 <body>
 <main>
-    <h1>PVM Generator</h1>
-    <p>Upload a PGN to analyse it with Stockfish and generate the PVM report, graph, and annotated PGN.</p>
+    <h1>Positional Volatility Metric generator</h1>
 
     <form id="analysis-form">
-        <label>
-            PGN file
+        <div class="file-row">
             <input id="pgn-file" type="file" accept=".pgn" required>
-        </label>
-        <label>
-            Engine lines: <output id="multipv-value">6</output>
+            <label class="file-button" for="pgn-file">Choose PGN File</label>
+            <span class="file-name" id="file-name">No PGN selected</span>
+        </div>
+        <div class="slider-block">
+            <label class="slider-label" for="multipv">
+                Engine Path Width: <output id="multipv-value">6</output>
+            </label>
             <input id="multipv" type="range" min="2" max="20" value="6">
-        </label>
-        <button id="submit-button" type="submit">Analyse game</button>
+        </div>
+        <button id="submit-button" type="submit">Analyse Game</button>
     </form>
 
     <section id="progress-area" hidden>
-        <p id="status">Waiting to start…</p>
+        <p id="status">Ready</p>
         <progress id="progress" max="100" value="0"></progress>
     </section>
 
     <p id="error" role="alert"></p>
 
     <section id="results" hidden>
-        <h2>Outputs</h2>
         <nav id="downloads" aria-label="Download analysis outputs">
-            <a class="download" id="pvm-download" download>Download PVM text</a>
-            <a class="download" id="graph-download" download>Download graph</a>
-            <a class="download" id="pgn-download" download>Download annotated PGN</a>
+            <a class="download" id="pvm-download" download>Download PVM Text</a>
+            <a class="download" id="graph-download" download>Download Graph</a>
+            <a class="download" id="pgn-download" download>Download Annotated PGN</a>
         </nav>
-        <h2>PVM Graph</h2>
-        <img id="graph" alt="PVM scores and mode evaluation by full move">
-        <details>
-            <summary>Full analysis report</summary>
+        <div class="output-tabs" role="tablist" aria-label="Analysis output">
+            <button class="tab-button active" id="report-tab" type="button" role="tab" aria-selected="true" aria-controls="report-panel">Full Analysis</button>
+            <button class="tab-button" id="graph-tab" type="button" role="tab" aria-selected="false" aria-controls="graph-panel">PVM Graph</button>
+        </div>
+        <div class="tab-panel" id="report-panel" role="tabpanel">
             <pre id="report"></pre>
-        </details>
+        </div>
+        <div class="tab-panel graph-panel" id="graph-panel" role="tabpanel" hidden>
+            <img id="graph" alt="PVM scores and mode evaluation by full move">
+        </div>
     </section>
 </main>
 <script>
@@ -154,6 +337,38 @@
     const status = document.getElementById("status");
     const error = document.getElementById("error");
     const results = document.getElementById("results");
+    const fileName = document.getElementById("file-name");
+    const reportTab = document.getElementById("report-tab");
+    const graphTab = document.getElementById("graph-tab");
+    const reportPanel = document.getElementById("report-panel");
+    const graphPanel = document.getElementById("graph-panel");
+
+    fileInput.addEventListener("change", () => {
+        if (fileInput.files.length) {
+            fileName.textContent = fileInput.files[0].name;
+            fileName.classList.add("selected");
+        } else {
+            fileName.textContent = "No PGN selected";
+            fileName.classList.remove("selected");
+        }
+    });
+
+    function selectTab(selected, other, selectedPanel, otherPanel) {
+        selected.classList.add("active");
+        selected.setAttribute("aria-selected", "true");
+        other.classList.remove("active");
+        other.setAttribute("aria-selected", "false");
+        selectedPanel.hidden = false;
+        otherPanel.hidden = true;
+    }
+
+    reportTab.addEventListener("click", () => {
+        selectTab(reportTab, graphTab, reportPanel, graphPanel);
+    });
+
+    graphTab.addEventListener("click", () => {
+        selectTab(graphTab, reportTab, graphPanel, reportPanel);
+    });
 
     multipvInput.addEventListener("input", () => {
         document.getElementById("multipv-value").value = multipvInput.value;
