@@ -28,6 +28,7 @@ import chess.engine
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 
 
 # ============================================================
@@ -217,7 +218,8 @@ def analyse_position(engine, board, depth=12, multipv=6):
         results.append({
             "move": board.san(move),
             "uci": move.uci(),
-            "eval": format_score(item["score"])
+            "eval": format_score(item["score"]),
+            "score_cp": eval_to_cp(item["score"], board.turn)
         })
 
     return results
@@ -228,10 +230,11 @@ def count_big_eval_drops(
         board,
         depth,
         multipv,
-        threshold=100):
+        threshold=50):
     """
-    Counts moves that are >1 pawn worse than the best move.
-    100 centipawns = 1.0 pawn.
+    Counts moves that are at least 0.5 pawns worse than the best move.
+    Differences of at least 1.0 pawn count as two bad moves.
+    Evaluation scores are capped at +/-10 pawns before comparison.
     """
 
     info = engine.analyse(
@@ -243,23 +246,31 @@ def count_big_eval_drops(
     if not info:
         return 0
 
-    best_score = eval_to_cp(
-        info[0]["score"],
-        board.turn
+    best_score = max(
+        -1000,
+        min(
+            1000,
+            eval_to_cp(info[0]["score"], board.turn)
+        )
     )
 
     count = 0
 
     for entry in info[1:]:
 
-        score = eval_to_cp(
-            entry["score"],
-            board.turn
+        score = max(
+            -1000,
+            min(
+                1000,
+                eval_to_cp(entry["score"], board.turn)
+            )
         )
 
         difference = best_score - score
 
-        if difference > threshold:
+        if difference >= 100:
+            count += 2
+        elif difference >= threshold:
             count += 1
 
     return count
@@ -405,13 +416,24 @@ def save_pvm_plot(pvm_only_output, plot_file):
         color="black",
         linewidth=0.8
     )
-    score_axis.set_xlabel("Full move")
+    score_axis.set_xlabel("Move number")
     score_axis.set_ylabel("PVM score")
     score_axis.set_title("PVM Scores and Mode Evaluation")
     score_axis.set_xticks(move_numbers)
+    score_axis.set_xticklabels(
+        [f"{move_number}." for move_number in move_numbers],
+        fontsize=8
+    )
     score_axis.grid(
         axis="y",
         alpha=0.25
+    )
+    score_axis.grid(
+        axis="x",
+        linestyle=":",
+        linewidth=0.7,
+        color="#888888",
+        alpha=0.35
     )
 
     mode_axis = score_axis.twinx()
@@ -452,8 +474,15 @@ def save_pvm_plot(pvm_only_output, plot_file):
         mode_axis.get_legend_handles_labels()
     )
     score_axis.legend(
-        score_handles + mode_handles,
-        score_labels + mode_labels,
+        score_handles + [
+            Patch(
+                facecolor="#c5c5c5",
+                label="Lighter bars (T): Trivial moves"
+            )
+        ] + mode_handles,
+        score_labels + [
+            "Lighter bars (T): Trivial moves"
+        ] + mode_labels,
         loc="upper right"
     )
 
@@ -494,6 +523,7 @@ def analyse_game(
         for pgn_node in game.mainline():
 
             move = pgn_node.move
+            moving_player = "White" if board.turn else "Black"
 
             legal_move_count = board.legal_moves.count()
 
@@ -514,12 +544,13 @@ def analyse_game(
                 board,
                 depth=DEPTH,
                 multipv=position_multipv,
-                threshold=100
+                threshold=50
             )
 
             output.append("=" * 100)
             output.append(
-                f"POSITION BEFORE MOVE {move_number}"
+                f"POSITION BEFORE MOVE {move_number} "
+                f"({moving_player} to move)"
             )
 
             position_fen = board.fen()
@@ -540,29 +571,26 @@ def analyse_game(
                 best_moves
             )
 
+            best_score = max(
+                (candidate["score_cp"] for candidate in best_moves),
+                default=None
+            )
             one_good_move = (
-                bad_move_count == len(best_moves) - 1
+                best_score is not None
+                and sum(
+                    1
+                    for candidate in best_moves
+                    if best_score - candidate["score_cp"] < 50
+                ) == 1
             )
             tactical_move = False
-            if one_good_move and best_moves:
+            if one_good_move:
                 best_move = chess.Move.from_uci(
                     best_moves[0]["uci"]
                 )
-                escaped_check = False
-                if board.is_check():
-                    moved_board = board.copy()
-                    moved_board.push(best_move)
-                    moving_color = board.turn
-                    moving_king = moved_board.king(moving_color)
-                    escaped_check = (
-                        moving_king is not None
-                        and not moved_board.is_attacked_by(
-                            not moving_color,
-                            moving_king
-                        )
-                    )
-                tactical_move = escaped_check or board.is_capture(
-                    best_move
+                tactical_move = (
+                    board.is_check()
+                    or board.is_capture(best_move)
                 )
 
             pvm_value = (
@@ -578,7 +606,7 @@ def analyse_game(
             pvm_only_output.append(
                 (
                     board.fullmove_number,
-                    "White" if board.turn else "Black",
+                    moving_player,
                     pvm_value
                 )
             )
@@ -605,7 +633,8 @@ def analyse_game(
             played_move = board.san(move)
 
             analysis_comment = [
-                f"POSITION BEFORE MOVE {move_number}",
+                f"POSITION BEFORE MOVE {move_number} "
+                f"({moving_player} to move)",
                 f"FEN: {position_fen}",
                 f"Legal Moves: {legal_move_count}",
                 f"Engine Lines Shown: {position_multipv}",
@@ -613,7 +642,7 @@ def analyse_game(
                 "",
                 *candidate_lines,
                 "",
-                f"Actual Game Move: {played_move}"
+                f"Actual Game Move ({moving_player}): {played_move}"
             ]
 
             if pgn_node.comment:
@@ -627,7 +656,7 @@ def analyse_game(
 
             output.append("")
             output.append(
-                f"Actual Game Move: {played_move}"
+                f"Actual Game Move ({moving_player}): {played_move}"
             )
             output.append("")
             output.append("")
