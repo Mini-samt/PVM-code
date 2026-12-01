@@ -268,6 +268,7 @@ def count_big_eval_drops(
 def save_pvm_plot(pvm_only_output, plot_file):
 
     pvm_values_by_move = {}
+    tactical_values_by_move = {}
     mode_eval_x = []
     mode_eval_y = []
     white_mode_x = []
@@ -281,12 +282,18 @@ def save_pvm_plot(pvm_only_output, plot_file):
     }
 
     for move_number, color, value in pvm_only_output:
-        count = int(value[:-1])
-        mode_class = value[-1]
+        tactical = value.endswith("(T)")
+        base_value = value[:-3] if tactical else value
+        count = int(base_value[:-1])
+        mode_class = base_value[-1]
         pvm_values_by_move.setdefault(
             move_number,
             {}
         )[color] = count
+        tactical_values_by_move.setdefault(
+            move_number,
+            {}
+        )[color] = tactical
 
         x_position = (
             move_number - 0.2
@@ -332,19 +339,66 @@ def save_pvm_plot(pvm_only_output, plot_file):
         figsize=(figure_width, 6)
     )
 
+    white_normal_moves = []
+    white_normal_scores = []
+    white_tactical_moves = []
+    white_tactical_scores = []
+    black_normal_moves = []
+    black_normal_scores = []
+    black_tactical_moves = []
+    black_tactical_scores = []
+
+    for move_number in white_moves:
+        if tactical_values_by_move[move_number].get("White", False):
+            white_tactical_moves.append(move_number - 0.2)
+            white_tactical_scores.append(
+                pvm_values_by_move[move_number]["White"]
+            )
+        else:
+            white_normal_moves.append(move_number - 0.2)
+            white_normal_scores.append(
+                pvm_values_by_move[move_number]["White"]
+            )
+
+    for move_number in black_moves:
+        if tactical_values_by_move[move_number].get("Black", False):
+            black_tactical_moves.append(move_number + 0.2)
+            black_tactical_scores.append(
+                -pvm_values_by_move[move_number]["Black"]
+            )
+        else:
+            black_normal_moves.append(move_number + 0.2)
+            black_normal_scores.append(
+                -pvm_values_by_move[move_number]["Black"]
+            )
+
     score_axis.bar(
-        [move_number - 0.2 for move_number in white_moves],
-        white_scores,
+        white_normal_moves,
+        white_normal_scores,
         width=0.36,
         color="#3478bf",
         label="White PVM"
     )
     score_axis.bar(
-        [move_number + 0.2 for move_number in black_moves],
-        black_scores,
+        white_tactical_moves,
+        white_tactical_scores,
+        width=0.36,
+        color="#91b5d8",
+        label="_nolegend_"
+    )
+    score_axis.bar(
+        black_normal_moves,
+        black_normal_scores,
         width=0.36,
         color="#d45a5a",
         label="Black PVM"
+    )
+    score_axis.bar(
+        black_tactical_moves,
+        black_tactical_scores,
+        width=0.36,
+        color="#e6a0a0",
+        label="_nolegend_"
     )
     score_axis.axhline(
         0,
@@ -486,9 +540,36 @@ def analyse_game(
                 best_moves
             )
 
+            one_good_move = (
+                bad_move_count == len(best_moves) - 1
+            )
+            tactical_move = False
+            if one_good_move and best_moves:
+                best_move = chess.Move.from_uci(
+                    best_moves[0]["uci"]
+                )
+                escaped_check = False
+                if board.is_check():
+                    moved_board = board.copy()
+                    moved_board.push(best_move)
+                    moving_color = board.turn
+                    moving_king = moved_board.king(moving_color)
+                    escaped_check = (
+                        moving_king is not None
+                        and not moved_board.is_attacked_by(
+                            not moving_color,
+                            moving_king
+                        )
+                    )
+                tactical_move = escaped_check or board.is_capture(
+                    best_move
+                )
+
             pvm_value = (
                 f"{bad_move_count}{mode_class}"
             )
+            if tactical_move:
+                pvm_value += "(T)"
 
             output.append(
                 f"PVM: {pvm_value}"
