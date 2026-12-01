@@ -630,7 +630,7 @@ class ChessAnalyzerUI:
 
         tk.Label(
             root,
-            text="PVM generator",
+            text="Positional Volatility Metric generator",
             font=("Segoe UI", 16, "bold")
         ).pack(pady=10)
 
@@ -658,7 +658,7 @@ class ChessAnalyzerUI:
 
         tk.Label(
             slider_frame,
-            text="Number of Engine Moves:"
+            text="Engine Path Width:"
         ).pack()
 
         self.multipv_var = tk.IntVar(value=6)
